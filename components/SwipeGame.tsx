@@ -9,6 +9,7 @@ interface SwipeGameProps {
 
 const SWIPE_THRESHOLD = 100; // px die je moet slepen voor een keuze telt
 const FEEDBACK_MS = 1100;    // hoe lang 'Correct'/'Wrong' in beeld blijft (zonder uitleg)
+const FEEDBACK_NOTE_MS = 2200; // iets langer als er een uitleg bij staat
 const PLACEHOLDER = 'https://placehold.co/400x600?text=No+Image';
 
 type Decision = { cyclistId: string; saidMatch: boolean; correct: boolean; isImposter: boolean; note?: string };
@@ -55,8 +56,8 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
     setFeedback(d);
     setFlashVisible(true);
     setTimeout(() => setFlashVisible(false), 250);
-    // Met uitleg wacht de speler zelf op 'Next', anders gaan we automatisch verder
-    if (!slot.note) setTimeout(() => advance(list), FEEDBACK_MS);
+    // Altijd automatisch verder; met uitleg blijft de feedback iets langer staan
+    setTimeout(() => advance(list), slot.note ? FEEDBACK_NOTE_MS : FEEDBACK_MS);
   };
 
   // Pijltjestoetsen op desktop
@@ -161,11 +162,7 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
               {feedback.isImposter ? 'This rider is an imposter.' : 'This rider matches the statement.'}
             </p>
             {feedback.note && <p className="mt-3 text-sm font-medium text-white">{feedback.note}</p>}
-            {feedback.note && (
-              <button onClick={() => advance(decisions)} className="mt-4 w-full rounded-xl bg-primary py-3 font-bold text-background-dark">
-                {index + 1 >= slots.length ? 'See results' : 'Next rider'}
-              </button>
-            )}
+
           </div>
         )}
       </div>
