@@ -8,8 +8,8 @@ interface SwipeGameProps {
 }
 
 const SWIPE_THRESHOLD = 100; // px die je moet slepen voor een keuze telt
-const FEEDBACK_MS = 1100;    // hoe lang 'Correct'/'Wrong' in beeld blijft (zonder uitleg)
-const FEEDBACK_NOTE_MS = 2200; // iets langer als er een uitleg bij staat
+const FEEDBACK_MS = 700;       // hoe lang 'Correct'/'Wrong' in beeld blijft (zonder uitleg)
+const FEEDBACK_NOTE_MS = 1500;  // iets langer als er een uitleg bij staat
 const PLACEHOLDER = 'https://placehold.co/400x600?text=No+Image';
 
 type Decision = { cyclistId: string; saidMatch: boolean; correct: boolean; isImposter: boolean; note?: string };
@@ -23,6 +23,11 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
   const [feedback, setFeedback] = useState<Decision | null>(null);
   const [flashVisible, setFlashVisible] = useState(false);
   const startXRef = useRef<number | null>(null);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingList = useRef<Decision[] | null>(null);
+
+  // Timer opruimen als het spel verdwijnt
+  useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
 
   const slots = quiz.slots;
   const slot = slots[index];
@@ -56,13 +61,24 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
     setFeedback(d);
     setFlashVisible(true);
     setTimeout(() => setFlashVisible(false), 250);
-    // Altijd automatisch verder; met uitleg blijft de feedback iets langer staan
-    setTimeout(() => advance(list), slot.note ? FEEDBACK_NOTE_MS : FEEDBACK_MS);
+    // Automatisch verder; met uitleg blijft de feedback iets langer staan
+    pendingList.current = list;
+    advanceTimer.current = setTimeout(continueNow, slot.note ? FEEDBACK_NOTE_MS : FEEDBACK_MS);
+  };
+
+  // Meteen verder (tik op het scherm of toets), of wanneer de timer afloopt
+  const continueNow = () => {
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    advanceTimer.current = null;
+    const list = pendingList.current;
+    pendingList.current = null;
+    if (list) advance(list);
   };
 
   // Pijltjestoetsen op desktop
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (feedback) { if (['ArrowRight', 'ArrowLeft', 'Enter', ' '].includes(e.key)) continueNow(); return; }
       if (e.key === 'ArrowRight') decide(true);
       if (e.key === 'ArrowLeft') decide(false);
     };
@@ -152,9 +168,10 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
           </div>
         )}
 
-        {/* FEEDBACK */}
+        {/* FEEDBACK — tik waar dan ook om meteen verder te gaan */}
+        {feedback && <div className="fixed inset-0 z-[35] cursor-pointer" onClick={continueNow} />}
         {feedback && (
-          <div className="absolute inset-x-0 top-1/2 z-30 mx-2 -translate-y-1/2 rounded-2xl border border-[#22492f] bg-[#0d1c12]/95 p-5 text-center shadow-2xl">
+          <div onClick={continueNow} className="absolute inset-x-0 top-1/2 z-[36] cursor-pointer mx-2 -translate-y-1/2 rounded-2xl border border-[#22492f] bg-[#0d1c12]/95 p-5 text-center shadow-2xl">
             <p className={`text-3xl font-black ${feedback.correct ? 'text-green-400' : 'text-red-400'}`}>
               {feedback.correct ? 'Correct!' : 'Wrong!'}
             </p>
@@ -162,6 +179,7 @@ const SwipeGame: React.FC<SwipeGameProps> = ({ quiz, cyclists, onComplete }) => 
               {feedback.isImposter ? 'This rider is an imposter.' : 'This rider matches the statement.'}
             </p>
             {feedback.note && <p className="mt-3 text-sm font-medium text-white">{feedback.note}</p>}
+            <p className="mt-3 text-xs text-gray-500">Tap to continue</p>
 
           </div>
         )}
