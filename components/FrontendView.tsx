@@ -127,8 +127,8 @@ const FrontendView: React.FC<FrontendViewProps> = ({ quiz: initialQuiz, cyclists
     }
   };
 
-  const openArchive = async () => {
-    setShowArchiveModal(true);
+  // Lijst van speelbare datums (nieuwste eerst), ook gebruikt voor vorige/volgende
+  const fetchArchiveDates = async () => {
     const today = getLocalDate();
 
     const { data } = await supabase
@@ -145,6 +145,13 @@ const FrontendView: React.FC<FrontendViewProps> = ({ quiz: initialQuiz, cyclists
         setAvailableDates(filteredList);
     }
   };
+
+  const openArchive = async () => {
+    setShowArchiveModal(true);
+    fetchArchiveDates();
+  };
+
+  useEffect(() => { fetchArchiveDates(); }, []);
 
   const loadQuizForDate = async (date: string) => {
     setIsLoadingArchive(true);
@@ -349,6 +356,23 @@ const FrontendView: React.FC<FrontendViewProps> = ({ quiz: initialQuiz, cyclists
   };
 
   const isToday = activeDate === getLocalDate();
+  // availableDates is nieuwste eerst: 'vorige' = ouder, 'volgende' = recenter (max. vandaag)
+  const olderDate = availableDates.find(d => d < activeDate);
+  const newerDate = [...availableDates].reverse().find(d => d > activeDate);
+
+  const ArchiveNav = ({ big }: { big?: boolean }) => (
+    <div className={`flex items-center justify-center ${big ? 'gap-3 w-full' : 'gap-2'}`}>
+      <button onClick={() => olderDate && loadQuizForDate(olderDate)} disabled={!olderDate} aria-label="Previous quiz"
+        className={`flex items-center justify-center gap-1 rounded-full border border-[#22492f] font-bold text-white transition-all hover:border-primary/50 disabled:opacity-30 ${big ? 'flex-1 py-3' : 'size-8'}`}>
+        <span className="material-symbols-outlined text-[18px]">chevron_left</span>{big && 'Previous'}
+      </button>
+      {!big && <span className="text-xs font-bold uppercase tracking-wider text-yellow-500">Archive: {activeDate}</span>}
+      <button onClick={() => newerDate && loadQuizForDate(newerDate)} disabled={!newerDate} aria-label="Next quiz"
+        className={`flex items-center justify-center gap-1 rounded-full border border-[#22492f] font-bold text-white transition-all hover:border-primary/50 disabled:opacity-30 ${big ? 'flex-1 py-3' : 'size-8'}`}>
+        {big && 'Next'}<span className="material-symbols-outlined text-[18px]">chevron_right</span>
+      </button>
+    </div>
+  );
 
   const getScoreMessage = (s: number) => {
     if (s === 8) return "Perfect Score! Master of the peloton! 🏆";
@@ -448,10 +472,14 @@ const FrontendView: React.FC<FrontendViewProps> = ({ quiz: initialQuiz, cyclists
         <div className="flex w-full max-w-[960px] flex-col px-4 py-4 sm:py-8 sm:px-6 lg:px-8">
           
           <div className="mb-4 sm:mb-8 flex flex-col items-center justify-center gap-1 sm:gap-2 text-center">
-            <div className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${isToday ? 'border-primary/30 bg-primary/10 text-primary' : 'border-yellow-500/30 bg-yellow-500/10 text-yellow-500'}`}>
-              <span className="material-symbols-outlined text-[14px]">{isToday ? 'today' : 'history'}</span>
-              {isToday ? 'Daily Challenge' : `Archive: ${activeDate}`}
-            </div>
+            {isToday ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider border-primary/30 bg-primary/10 text-primary">
+                <span className="material-symbols-outlined text-[14px]">today</span>
+                Daily Challenge
+              </div>
+            ) : (
+              <ArchiveNav />
+            )}
             <h2 className="mt-1 sm:mt-2 max-w-2xl text-2xl font-extrabold leading-snug sm:leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
               {activeQuiz.statement}
             </h2>
@@ -519,7 +547,10 @@ const FrontendView: React.FC<FrontendViewProps> = ({ quiz: initialQuiz, cyclists
                                     </div>
                                 </>
                             ) : (
-                                <button onClick={() => loadQuizForDate(getLocalDate())} className="text-primary hover:underline text-sm font-bold">Back to Today's Quiz</button>
+                                <div className="flex flex-col items-center gap-4">
+                                    <ArchiveNav big />
+                                    <button onClick={() => loadQuizForDate(getLocalDate())} className="text-primary hover:underline text-sm font-bold">Back to Today's Quiz</button>
+                                </div>
                             )}
                         </div>
                     </div>
